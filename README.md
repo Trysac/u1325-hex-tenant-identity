@@ -1,53 +1,59 @@
 # hex-tenant-identity
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/Trysac/u1325-hex-tenant-identity/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/u1325-hex-tenant-identity/actions/workflows/ci.yml)
+Multi-tenant identity with DDD (`Tenant`, `Member`, `Role`) and a Spring Security adapter for
+several OIDC issuers.
 
-Multi-tenant identity with DDD (Tenant, Member, Role) and a Spring Security adapter for several OIDC issuers
+SaaS access checks scattered in controllers leak data between tenants. Here the access rules
+live in the domain — a 4x5 role matrix of `OWNER`, `ADMIN`, `MEMBER`, `VIEWER` over `read`,
+`create`, `update`, `delete`, `invite` — and Spring Security only maps tokens to members.
 
-## Problem
+## Why
 
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+- **Tenant isolation in the domain.** A member of tenant `acme` gets `403` on every resource of
+  tenant `globex`, whatever their role, because the check compares the token's tenant with the
+  requested tenant before any data is returned.
+- **Hexagonal and DDD.** A framework-free domain, use cases behind ports, adapters that contain
+  no business rules, and ArchUnit rules that keep it that way.
+- **No stored keys.** The RSA key pair is generated at run time; test tokens are signed with it
+  and never persisted.
 
 ## Install
 
-Maven coordinates `io.github.trysac:hex-tenant-identity`. Until it is published to Maven Central, build
-it from a release tag with `mvn install`, then declare:
-
-```xml
-<dependency>
-  <groupId>io.github.trysac</groupId>
-  <artifactId>hex-tenant-identity</artifactId>
-  <version>0.1.0</version>
-</dependency>
-```
-
-Requires Java 21 or newer. No dependencies outside the standard library.
+Maven artifact `io.github.trysac:hex-tenant-identity` (Java 21, MIT licence).
 
 ## Usage
 
 ```java
-import io.github.trysac.hex_tenant_identity.Text;
-
-// normalize trims surrounding whitespace and lower-cases the text.
-String name = Text.normalize("  Hello World "); // "hello world"
-
-// Blank input is rejected explicitly instead of returning an empty string.
-Text.normalize("   "); // throws BlankInputException ("input is blank")
+Tenant acme = Tenant.create(TenantId.of("acme"), "Acme Corp");
+Member owner = acme.invite(new Email("owner@acme.example.com"), Role.OWNER);
+Member viewer = acme.invite(new Email("viewer@acme.example.com"), Role.VIEWER);
+if (viewer.canPerform(Action.DELETE)) {
+  throw new IllegalStateException("VIEWER must not delete");
+}
+acme.changeRole(viewer.id(), Role.MEMBER);
+System.out.println(acme.pullEvents().size());
 ```
 
-## Documentation
-
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+The Spring adapters expose `GET/POST /tenants/{tenantId}`, `GET /tenants/{tenantId}/members` and
+`PUT /tenants/{tenantId}/members/{memberId}/role` behind bearer tokens whose issuer maps to a
+tenant.
 
 ## How to verify
 
-Run `make ci` from the repository root. It runs the same gate as the factory and CI, and it must pass before a pull request.
+```bash
+mvn test                 # domain, application, property, ArchUnit and web-integration tests
+java scripts/Check.java  # the full quality gate (format, lint, tests, coverage, docs, scans)
+```
+
+Everything runs offline: no test calls a live identity provider, model or remote service,
+persistence is in-memory, and tokens are signed at run time with the generated RSA key.
+
+## Documentation
+
+- `docs/dominio.md` — ubiquitous language, aggregates with their invariants, the role matrix and
+  the context map
+- `docs/ARCHITECTURE.md`, `docs/TESTING.md`, `docs/SECURITY.md`, `docs/decisions/`
 
 ## License
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+MIT.
