@@ -19,7 +19,21 @@ live in the domain — a 4x5 role matrix of `OWNER`, `ADMIN`, `MEMBER`, `VIEWER`
 
 ## Install
 
-Maven artifact `io.github.trysac:hex-tenant-identity` (Java 21, MIT licence).
+The artifact is not on Maven Central yet. Build it from the source (Java 21, Maven 3.9):
+
+```bash
+git clone https://github.com/Trysac/u1325-hex-tenant-identity
+cd u1325-hex-tenant-identity
+mvn install -DskipTests
+```
+
+```xml
+<dependency>
+  <groupId>io.github.trysac</groupId>
+  <artifactId>hex-tenant-identity</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
 
 ## Usage
 
